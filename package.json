@@ -1,0 +1,23 @@
+{
+  "name": "grant-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @workspace/api-server --filter @workspace/web run dev",
+    "dev:api": "pnpm --filter @workspace/api-server run dev",
+    "dev:web": "pnpm --filter @workspace/web run dev",
+    "build": "pnpm run typecheck && pnpm -r --if-present run build",
+    "typecheck:libs": "tsc --build",
+    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./apps/**\" --if-present run typecheck",
+    "db:push": "pnpm --filter @workspace/db run push",
+    "db:seed": "pnpm --filter @workspace/db run seed",
+    "codegen": "pnpm --filter @workspace/api-spec run codegen",
+    "test": "tsx tests/api.test.ts"
+  },
+  "devDependencies": {
+    "prettier": "^3.9.10",
+    "tsx": "catalog:",
+    "typescript": "~5.9.3"
+  }
+}

@@ -1,0 +1,2074 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: Grant Tracker Collaborative Grant Management API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: Workspace
+    description: Access, membership, invitations, and workspace settings
+  - name: Dashboard
+    description: Home screen prioritized queues and funding summaries
+  - name: Applications
+    description: Grant application register, funding records, and submissions
+  - name: Checkpoints
+    description: Internal application checkpoints and tasks
+  - name: Documents
+    description: Working drafts, final versions, uploads, and live cloud previews
+  - name: Reviews
+    description: Consultant review requests and feedback rounds
+  - name: Comments
+    description: Per-grant questions and threaded discussions
+  - name: Notifications
+    description: Persisted in-app notifications
+  - name: Library
+    description: Shared and owner-only Resource Library
+  - name: Imports
+    description: Excel/CSV tracker import and multi-table export
+  - name: Storage
+    description: Private object storage uploads and authorized downloads
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /workspace/me:
+    get:
+      operationId: getWorkspaceMe
+      tags: [Workspace]
+      summary: Get current user workspace access, role, and settings
+      responses:
+        "200":
+          description: Current workspace context
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceMeResponse"
+        "401":
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /workspace/claim:
+    post:
+      operationId: claimWorkspace
+      tags: [Workspace]
+      summary: Claim first-owner setup for the workspace
+      responses:
+        "200":
+          description: Workspace claimed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceMeResponse"
+        "403":
+          description: Not authorized to claim workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /workspace/settings:
+    patch:
+      operationId: updateWorkspaceSettings
+      tags: [Workspace]
+      summary: Update workspace settings such as lease-funding goal (owner only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkspaceSettingsInput"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceSettings"
+        "403":
+          description: Owner only
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /members:
+    get:
+      operationId: listMembers
+      tags: [Workspace]
+      summary: List workspace members
+      responses:
+        "200":
+          description: Members list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WorkspaceMember"
+
+  /members/{id}:
+    patch:
+      operationId: updateMember
+      tags: [Workspace]
+      summary: Revoke or reactivate a workspace member (owner only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberUpdateInput"
+      responses:
+        "200":
+          description: Updated member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceMember"
+        "403":
+          description: Owner only
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /invitations:
+    get:
+      operationId: listInvitations
+      tags: [Workspace]
+      summary: List collaborator invitations (owner only)
+      responses:
+        "200":
+          description: Invitations list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WorkspaceInvitation"
+    post:
+      operationId: createInvitation
+      tags: [Workspace]
+      summary: Create an expiring single-use invitation bound to an email (owner only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationCreateInput"
+      responses:
+        "201":
+          description: Invitation created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceInvitation"
+
+  /invitations/{id}/resend:
+    post:
+      operationId: resendInvitation
+      tags: [Workspace]
+      summary: Reissue and extend a pending invitation (owner only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Invitation reissued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceInvitation"
+
+  /invitations/{id}:
+    delete:
+      operationId: revokeInvitation
+      tags: [Workspace]
+      summary: Revoke an invitation (owner only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Invitation revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceInvitation"
+
+  /invitations/accept:
+    post:
+      operationId: acceptInvitation
+      tags: [Workspace]
+      summary: Accept a single-use invitation matching the signed-in user's verified email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationAcceptInput"
+      responses:
+        "200":
+          description: Invitation accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceMeResponse"
+        "400":
+          description: Invalid or expired invitation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /dashboard:
+    get:
+      operationId: getDashboard
+      tags: [Dashboard]
+      summary: Get prioritized home dashboard queues and funding summary
+      responses:
+        "200":
+          description: Dashboard overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardData"
+
+  /applications:
+    get:
+      operationId: listApplications
+      tags: [Applications]
+      summary: List grant applications with search, filters, and sorting
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: stage
+          in: query
+          schema:
+            type: string
+        - name: priority
+          in: query
+          schema:
+            type: string
+        - name: ownerId
+          in: query
+          schema:
+            type: integer
+        - name: reviewState
+          in: query
+          schema:
+            type: string
+        - name: deadlineType
+          in: query
+          schema:
+            type: string
+        - name: includeArchived
+          in: query
+          schema:
+            type: boolean
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [next_deadline, updated_at, created_at]
+      responses:
+        "200":
+          description: Applications list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApplicationSummary"
+    post:
+      operationId: createApplication
+      tags: [Applications]
+      summary: Create a grant application (quick add or upload existing application)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationCreateInput"
+      responses:
+        "201":
+          description: Application created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationDetail"
+
+  /applications/{id}:
+    get:
+      operationId: getApplication
+      tags: [Applications]
+      summary: Get full grant application record with checkpoints, documents, reviews, comments, and timeline
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Application detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      operationId: updateApplication
+      tags: [Applications]
+      summary: Update grant application fields with optimistic concurrency check
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationUpdateInput"
+      responses:
+        "200":
+          description: Updated application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationDetail"
+        "409":
+          description: Stale edit conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConflictEnvelope"
+
+  /applications/{id}/submit:
+    post:
+      operationId: recordSubmission
+      tags: [Applications]
+      summary: Record funder submission details (owner only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmissionRecordInput"
+      responses:
+        "200":
+          description: Submission recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationDetail"
+
+  /applications/{id}/archive:
+    post:
+      operationId: archiveApplication
+      tags: [Applications]
+      summary: Archive or restore an application (owner only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArchiveToggleInput"
+      responses:
+        "200":
+          description: Archive status updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationDetail"
+
+  /applications/{id}/checkpoints:
+    post:
+      operationId: createCheckpoint
+      tags: [Checkpoints]
+      summary: Add an internal checkpoint to an application
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckpointCreateInput"
+      responses:
+        "201":
+          description: Checkpoint created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckpointItem"
+
+  /checkpoints/{id}:
+    patch:
+      operationId: updateCheckpoint
+      tags: [Checkpoints]
+      summary: Update, complete, reopen, reassign, or reschedule a checkpoint
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckpointUpdateInput"
+      responses:
+        "200":
+          description: Checkpoint updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckpointItem"
+    delete:
+      operationId: deleteCheckpoint
+      tags: [Checkpoints]
+      summary: Delete a checkpoint
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Checkpoint deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+
+  /applications/{id}/documents:
+    post:
+      operationId: attachDocument
+      tags: [Documents]
+      summary: Attach an uploaded file, cloud document, or external link to an application
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentAttachInput"
+      responses:
+        "201":
+          description: Document attached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationDocument"
+
+  /documents/{id}:
+    patch:
+      operationId: updateDocument
+      tags: [Documents]
+      summary: Designate working draft/final version, replace upload, or reconfirm final copy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentUpdateInput"
+      responses:
+        "200":
+          description: Document updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationDocument"
+    delete:
+      operationId: removeDocument
+      tags: [Documents]
+      summary: Remove a document link from an application
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Document removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+
+  /documents/{id}/live-preview:
+    get:
+      operationId: getDocumentLivePreview
+      tags: [Documents]
+      summary: Fetch live authorized preview and freshness metadata for a connected or uploaded document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Live preview payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentLivePreview"
+
+  /integrations/cloud/status:
+    get:
+      operationId: getCloudIntegrationStatus
+      tags: [Documents]
+      summary: Get current user's Google Drive and Microsoft 365 connection status
+      responses:
+        "200":
+          description: Cloud integration status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CloudIntegrationStatus"
+
+  /integrations/cloud/{provider}/disconnect:
+    post:
+      operationId: disconnectCloudProvider
+      tags: [Documents]
+      summary: Disconnect current user's cloud provider tokens
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [google_drive, microsoft_365]
+      responses:
+        "200":
+          description: Disconnected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+
+  /integrations/cloud/files:
+    get:
+      operationId: listCloudFiles
+      tags: [Documents]
+      summary: Search files or resolve a share URL in the current user's connected cloud drive
+      parameters:
+        - name: provider
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [google_drive, microsoft_365]
+        - name: query
+          in: query
+          schema:
+            type: string
+        - name: shareUrl
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Cloud files
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CloudFileItem"
+
+  /reviews:
+    get:
+      operationId: listReviews
+      tags: [Reviews]
+      summary: List review requests (personal queue or all)
+      parameters:
+        - name: mine
+          in: query
+          schema:
+            type: boolean
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Review queue
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReviewRound"
+
+  /applications/{id}/reviews:
+    post:
+      operationId: createReviewRequest
+      tags: [Reviews]
+      summary: Request consultant review on an application or specific working draft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewRequestInput"
+      responses:
+        "201":
+          description: Review requested
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewRound"
+
+  /reviews/{id}:
+    patch:
+      operationId: updateReview
+      tags: [Reviews]
+      summary: Mark in progress, return feedback, resolve, reassign, or cancel a review
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewUpdateInput"
+      responses:
+        "200":
+          description: Review updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewRound"
+
+  /applications/{id}/comments:
+    post:
+      operationId: createComment
+      tags: [Comments]
+      summary: Post a dated comment, reply, or assigned question on an application
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommentCreateInput"
+      responses:
+        "201":
+          description: Comment posted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentItem"
+
+  /comments/{id}:
+    patch:
+      operationId: updateComment
+      tags: [Comments]
+      summary: Resolve or reopen a question or edit a comment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommentUpdateInput"
+      responses:
+        "200":
+          description: Comment updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentItem"
+
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [Notifications]
+      summary: List persisted in-app notifications for current user
+      responses:
+        "200":
+          description: Notifications list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationsResponse"
+
+  /notifications/{id}/read:
+    patch:
+      operationId: markNotificationRead
+      tags: [Notifications]
+      summary: Mark a notification as read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Marked read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+
+  /notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      tags: [Notifications]
+      summary: Mark all notifications as read
+      responses:
+        "200":
+          description: All marked read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+
+  /library:
+    get:
+      operationId: listLibraryItems
+      tags: [Library]
+      summary: List Resource Library items respecting owner-only vs workspace visibility
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: pinnedOnly
+          in: query
+          schema:
+            type: boolean
+        - name: includeArchived
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Library items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LibraryItem"
+    post:
+      operationId: createLibraryItem
+      tags: [Library]
+      summary: Add an uploaded file or cloud document to the Resource Library
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryItemCreateInput"
+      responses:
+        "201":
+          description: Library item created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryItem"
+
+  /library/{id}:
+    patch:
+      operationId: updateLibraryItem
+      tags: [Library]
+      summary: Update title, category, pin, sharing visibility, or archive state
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryItemUpdateInput"
+      responses:
+        "200":
+          description: Library item updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryItem"
+
+  /library/{id}/versions:
+    post:
+      operationId: replaceLibraryItemVersion
+      tags: [Library]
+      summary: Replace a Resource Library item with a new version while preserving older versions and pinned submission references
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryVersionCreateInput"
+      responses:
+        "200":
+          description: New version recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryItem"
+
+  /applications/{id}/library-attachments:
+    post:
+      operationId: attachLibraryItem
+      tags: [Library]
+      summary: Attach an existing Resource Library item to an application
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryAttachmentInput"
+      responses:
+        "201":
+          description: Library item attached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryAttachment"
+
+  /applications/{id}/library-attachments/{attachmentId}:
+    delete:
+      operationId: detachLibraryItem
+      tags: [Library]
+      summary: Unlink a Resource Library item from an application
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: attachmentId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Detached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+
+  /imports/preview:
+    post:
+      operationId: previewImport
+      tags: [Imports]
+      summary: Parse an uploaded XLSX or CSV tracker and preview suggested mappings, duplicates, and warnings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportPreviewInput"
+      responses:
+        "200":
+          description: Import preview result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportPreviewResult"
+
+  /imports/commit:
+    post:
+      operationId: commitImport
+      tags: [Imports]
+      summary: Atomically commit approved tracker rows (owner only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportCommitInput"
+      responses:
+        "200":
+          description: Import committed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportBatch"
+
+  /imports:
+    get:
+      operationId: listImportBatches
+      tags: [Imports]
+      summary: List historical Excel/CSV import batches
+      responses:
+        "200":
+          description: Import batches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ImportBatch"
+
+  /storage/uploads/request-url:
+    post:
+      tags: [Storage]
+      operationId: requestUploadUrl
+      summary: Request a presigned URL for private object storage upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadUrlRequest"
+      responses:
+        "200":
+          description: Presigned upload URL generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadUrlResponse"
+        "400":
+          description: Invalid upload request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /storage/objects/{objectPath}:
+    get:
+      tags: [Storage]
+      operationId: getStorageObject
+      summary: Stream an authorized private object from storage
+      parameters:
+        - name: objectPath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Object content streamed
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "403":
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string }
+
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        code: { type: ["string", "null"] }
+
+    SuccessEnvelope:
+      type: object
+      required: [success]
+      properties:
+        success: { type: boolean }
+
+    ConflictEnvelope:
+      type: object
+      required: [error, latest]
+      properties:
+        error: { type: string }
+        latest:
+          $ref: "#/components/schemas/ApplicationDetail"
+
+    WorkspaceSettings:
+      type: object
+      required: [leaseFundingGoal, leaseFundingCurrency]
+      properties:
+        leaseFundingGoal: { type: ["number", "null"] }
+        leaseFundingCurrency: { type: string }
+        supportContact: { type: ["string", "null"] }
+        hostMaintainer: { type: ["string", "null"] }
+        configuredOwnerEmailHint: { type: ["string", "null"] }
+
+    WorkspaceSettingsInput:
+      type: object
+      properties:
+        leaseFundingGoal: { type: ["number", "null"] }
+        leaseFundingCurrency: { type: string }
+        supportContact: { type: ["string", "null"] }
+        hostMaintainer: { type: ["string", "null"] }
+
+    WorkspaceMember:
+      type: object
+      required: [id, clerkUserId, email, name, role, status, joinedAt]
+      properties:
+        id: { type: integer }
+        clerkUserId: { type: string }
+        email: { type: string }
+        name: { type: string }
+        role:
+          type: string
+          enum: [owner, collaborator]
+        status:
+          type: string
+          enum: [active, revoked]
+        joinedAt: { type: string }
+        revokedAt: { type: ["string", "null"] }
+
+    MemberUpdateInput:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [active, revoked]
+
+    WorkspaceInvitation:
+      type: object
+      required: [id, email, role, status, expiresAt, createdAt]
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        role:
+          type: string
+          enum: [collaborator]
+        status:
+          type: string
+          enum: [pending, accepted, revoked, expired]
+        inviteToken: { type: ["string", "null"] }
+        inviteUrl: { type: ["string", "null"] }
+        expiresAt: { type: string }
+        createdAt: { type: string }
+        invitedByName: { type: ["string", "null"] }
+
+    InvitationCreateInput:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+        expiresInDays: { type: integer, minimum: 1, maximum: 30 }
+
+    InvitationAcceptInput:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, minLength: 1 }
+
+    WorkspaceMeResponse:
+      type: object
+      required: [authenticated, hasAccess, needsOwnerClaim, environment, settings]
+      properties:
+        authenticated: { type: boolean }
+        hasAccess: { type: boolean }
+        needsOwnerClaim: { type: boolean }
+        canClaimOwner: { type: boolean }
+        claimClosed: { type: boolean }
+        claimClosedReason: { type: ["string", "null"] }
+        environment:
+          type: string
+          enum: [test, production]
+        accessDeniedReason: { type: ["string", "null"] }
+        userEmail: { type: ["string", "null"] }
+        userName: { type: ["string", "null"] }
+        member:
+          anyOf:
+            - $ref: "#/components/schemas/WorkspaceMember"
+            - type: "null"
+        pendingInvitationToken: { type: ["string", "null"] }
+        settings:
+          $ref: "#/components/schemas/WorkspaceSettings"
+
+    DashboardQueueItem:
+      type: object
+      required: [id, itemType, title, applicationId, applicationTitle]
+      properties:
+        id: { type: string }
+        itemType:
+          type: string
+          enum: [funder_deadline, checkpoint, review, question]
+        title: { type: string }
+        subtitle: { type: ["string", "null"] }
+        applicationId: { type: integer }
+        applicationTitle: { type: string }
+        funder: { type: ["string", "null"] }
+        dueDate: { type: ["string", "null"] }
+        dueTime: { type: ["string", "null"] }
+        dueTimezone: { type: ["string", "null"] }
+        statusLabel: { type: ["string", "null"] }
+        assigneeName: { type: ["string", "null"] }
+        isOverdue: { type: boolean }
+        linkPath: { type: string }
+
+    CurrencyTotals:
+      type: object
+      required: [currency, requested, awarded, received, leaseDesignatedReceived]
+      properties:
+        currency: { type: string }
+        requested: { type: number }
+        awarded: { type: number }
+        received: { type: number }
+        leaseDesignatedReceived: { type: number }
+
+    StageCount:
+      type: object
+      required: [stage, count]
+      properties:
+        stage: { type: string }
+        count: { type: integer }
+
+    DashboardData:
+      type: object
+      required:
+        - myNextActions
+        - dueNext7Days
+        - overdue
+        - waitingOnReviewers
+        - feedbackForOwner
+        - rollingOrUnknown
+        - currencyTotals
+        - stageCounts
+        - totalApplications
+        - incompleteCount
+        - leaseGoal
+        - leaseCurrency
+      properties:
+        myNextActions:
+          type: array
+          items: { $ref: "#/components/schemas/DashboardQueueItem" }
+        dueNext7Days:
+          type: array
+          items: { $ref: "#/components/schemas/DashboardQueueItem" }
+        overdue:
+          type: array
+          items: { $ref: "#/components/schemas/DashboardQueueItem" }
+        waitingOnReviewers:
+          type: array
+          items: { $ref: "#/components/schemas/DashboardQueueItem" }
+        feedbackForOwner:
+          type: array
+          items: { $ref: "#/components/schemas/DashboardQueueItem" }
+        rollingOrUnknown:
+          type: array
+          items: { $ref: "#/components/schemas/ApplicationSummary" }
+        currencyTotals:
+          type: array
+          items: { $ref: "#/components/schemas/CurrencyTotals" }
+        stageCounts:
+          type: array
+          items: { $ref: "#/components/schemas/StageCount" }
+        totalApplications: { type: integer }
+        incompleteCount: { type: integer }
+        leaseGoal: { type: ["number", "null"] }
+        leaseCurrency: { type: string }
+
+    ApplicationSummary:
+      type: object
+      required: [id, title, stage, priority, deadlineType, currency, isArchived, isIncomplete, version, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        funder: { type: ["string", "null"] }
+        programName: { type: ["string", "null"] }
+        cycleYear: { type: ["string", "null"] }
+        stage:
+          type: string
+          enum: [considering, preparing, submitted, awarded, declined, withdrawn, closed_without_applying]
+        priority:
+          type: string
+          enum: [high, medium, low]
+        eligibilityStatus:
+          type: string
+          enum: [unchecked, likely_eligible, confirmed, ineligible]
+        deadlineType:
+          type: string
+          enum: [fixed, rolling, unknown]
+        deadlineDate: { type: ["string", "null"] }
+        deadlineTime: { type: ["string", "null"] }
+        deadlineTimezone: { type: ["string", "null"] }
+        deadlineTimezoneMissing: { type: boolean }
+        leadMemberId: { type: ["integer", "null"] }
+        leadMemberName: { type: ["string", "null"] }
+        nextAction: { type: ["string", "null"] }
+        nextActionAssigneeName: { type: ["string", "null"] }
+        nextCheckpointDate: { type: ["string", "null"] }
+        reviewState: { type: ["string", "null"] }
+        amountRequested: { type: ["number", "null"] }
+        amountAwarded: { type: ["number", "null"] }
+        amountReceived: { type: ["number", "null"] }
+        designatedForLeaseGoal: { type: boolean }
+        currency: { type: string }
+        isArchived: { type: boolean }
+        isIncomplete: { type: boolean }
+        version: { type: integer }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+
+    ApplicationDetail:
+      type: object
+      required:
+        - id
+        - title
+        - stage
+        - priority
+        - eligibilityStatus
+        - deadlineType
+        - currency
+        - isArchived
+        - isIncomplete
+        - version
+        - createdAt
+        - updatedAt
+        - checkpoints
+        - documents
+        - reviews
+        - comments
+        - activity
+        - libraryAttachments
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        funder: { type: ["string", "null"] }
+        programName: { type: ["string", "null"] }
+        cycleYear: { type: ["string", "null"] }
+        officialUrl: { type: ["string", "null"] }
+        portalUrl: { type: ["string", "null"] }
+        funderContact: { type: ["string", "null"] }
+        eligibilityCriteria: { type: ["string", "null"] }
+        geographicRestrictions: { type: ["string", "null"] }
+        eligibleUses: { type: ["string", "null"] }
+        matchingRequirements: { type: ["string", "null"] }
+        awardMin: { type: ["number", "null"] }
+        awardMax: { type: ["number", "null"] }
+        currency: { type: string }
+        eligibilityStatus:
+          type: string
+          enum: [unchecked, likely_eligible, confirmed, ineligible]
+        eligibilityReason: { type: ["string", "null"] }
+        eligibilitySource: { type: ["string", "null"] }
+        eligibleLeaseDeposits: { type: ["boolean", "null"] }
+        eligibleRent: { type: ["boolean", "null"] }
+        eligibleBuildout: { type: ["boolean", "null"] }
+        eligibleEquipment: { type: ["boolean", "null"] }
+        stage:
+          type: string
+          enum: [considering, preparing, submitted, awarded, declined, withdrawn, closed_without_applying]
+        priority:
+          type: string
+          enum: [high, medium, low]
+        leadMemberId: { type: ["integer", "null"] }
+        leadMemberName: { type: ["string", "null"] }
+        nextAction: { type: ["string", "null"] }
+        teamNotes: { type: ["string", "null"] }
+        deadlineType:
+          type: string
+          enum: [fixed, rolling, unknown]
+        deadlineDate: { type: ["string", "null"] }
+        deadlineTime: { type: ["string", "null"] }
+        deadlineTimezone: { type: ["string", "null"] }
+        deadlineTimezoneMissing: { type: boolean }
+        submittedAt: { type: ["string", "null"] }
+        confirmationNumber: { type: ["string", "null"] }
+        receiptUrl: { type: ["string", "null"] }
+        decisionDate: { type: ["string", "null"] }
+        amountRequested: { type: ["number", "null"] }
+        amountAwarded: { type: ["number", "null"] }
+        amountReceived: { type: ["number", "null"] }
+        receiptDate: { type: ["string", "null"] }
+        awardRestrictions: { type: ["string", "null"] }
+        designatedForLeaseGoal: { type: boolean }
+        importedDetails:
+          type: object
+          additionalProperties: { type: string }
+        isArchived: { type: boolean }
+        isIncomplete: { type: boolean }
+        createdByName: { type: ["string", "null"] }
+        version: { type: integer }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+        checkpoints:
+          type: array
+          items: { $ref: "#/components/schemas/CheckpointItem" }
+        documents:
+          type: array
+          items: { $ref: "#/components/schemas/ApplicationDocument" }
+        reviews:
+          type: array
+          items: { $ref: "#/components/schemas/ReviewRound" }
+        comments:
+          type: array
+          items: { $ref: "#/components/schemas/CommentItem" }
+        activity:
+          type: array
+          items: { $ref: "#/components/schemas/ActivityEntry" }
+        libraryAttachments:
+          type: array
+          items: { $ref: "#/components/schemas/LibraryAttachment" }
+
+    InitialUploadedFile:
+      type: object
+      required: [objectPath, fileName, mimeType, fileSize]
+      properties:
+        objectPath: { type: string }
+        fileName: { type: string }
+        mimeType: { type: string }
+        fileSize: { type: integer }
+        isWorkingDraft: { type: boolean }
+
+    ApplicationCreateInput:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1 }
+        funder: { type: ["string", "null"] }
+        programName: { type: ["string", "null"] }
+        cycleYear: { type: ["string", "null"] }
+        stage:
+          type: string
+          enum: [considering, preparing, submitted, awarded, declined, withdrawn, closed_without_applying]
+        priority:
+          type: string
+          enum: [high, medium, low]
+        deadlineType:
+          type: string
+          enum: [fixed, rolling, unknown]
+        deadlineDate: { type: ["string", "null"] }
+        deadlineTime: { type: ["string", "null"] }
+        deadlineTimezone: { type: ["string", "null"] }
+        currency: { type: string }
+        nextAction: { type: ["string", "null"] }
+        initialCheckpointTitle: { type: ["string", "null"] }
+        initialCheckpointDueDate: { type: ["string", "null"] }
+        initialFiles:
+          type: array
+          items: { $ref: "#/components/schemas/InitialUploadedFile" }
+        clientRequestId: { type: ["string", "null"] }
+
+    ApplicationUpdateInput:
+      type: object
+      properties:
+        expectedVersion: { type: integer }
+        correctionReason: { type: ["string", "null"] }
+        title: { type: string, minLength: 1 }
+        funder: { type: ["string", "null"] }
+        programName: { type: ["string", "null"] }
+        cycleYear: { type: ["string", "null"] }
+        officialUrl: { type: ["string", "null"] }
+        portalUrl: { type: ["string", "null"] }
+        funderContact: { type: ["string", "null"] }
+        eligibilityCriteria: { type: ["string", "null"] }
+        geographicRestrictions: { type: ["string", "null"] }
+        eligibleUses: { type: ["string", "null"] }
+        matchingRequirements: { type: ["string", "null"] }
+        awardMin: { type: ["number", "null"] }
+        awardMax: { type: ["number", "null"] }
+        currency: { type: string }
+        eligibilityStatus:
+          type: string
+          enum: [unchecked, likely_eligible, confirmed, ineligible]
+        eligibilityReason: { type: ["string", "null"] }
+        eligibilitySource: { type: ["string", "null"] }
+        eligibleLeaseDeposits: { type: ["boolean", "null"] }
+        eligibleRent: { type: ["boolean", "null"] }
+        eligibleBuildout: { type: ["boolean", "null"] }
+        eligibleEquipment: { type: ["boolean", "null"] }
+        stage:
+          type: string
+          enum: [considering, preparing, submitted, awarded, declined, withdrawn, closed_without_applying]
+        priority:
+          type: string
+          enum: [high, medium, low]
+        leadMemberId: { type: ["integer", "null"] }
+        nextAction: { type: ["string", "null"] }
+        teamNotes: { type: ["string", "null"] }
+        deadlineType:
+          type: string
+          enum: [fixed, rolling, unknown]
+        deadlineDate: { type: ["string", "null"] }
+        deadlineTime: { type: ["string", "null"] }
+        deadlineTimezone: { type: ["string", "null"] }
+        decisionDate: { type: ["string", "null"] }
+        amountRequested: { type: ["number", "null"] }
+        amountAwarded: { type: ["number", "null"] }
+        amountReceived: { type: ["number", "null"] }
+        receiptDate: { type: ["string", "null"] }
+        awardRestrictions: { type: ["string", "null"] }
+        designatedForLeaseGoal: { type: boolean }
+
+    SubmissionRecordInput:
+      type: object
+      required: [submittedAt]
+      properties:
+        submittedAt: { type: string }
+        confirmationNumber: { type: ["string", "null"] }
+        receiptUrl: { type: ["string", "null"] }
+        amountRequested: { type: ["number", "null"] }
+        followUpDate: { type: ["string", "null"] }
+        followUpNote: { type: ["string", "null"] }
+
+    ArchiveToggleInput:
+      type: object
+      required: [archived]
+      properties:
+        archived: { type: boolean }
+
+    CheckpointItem:
+      type: object
+      required: [id, applicationId, title, completed, afterFunderDeadline, createdAt]
+      properties:
+        id: { type: integer }
+        applicationId: { type: integer }
+        title: { type: string }
+        assigneeId: { type: ["integer", "null"] }
+        assigneeName: { type: ["string", "null"] }
+        dueDate: { type: ["string", "null"] }
+        completed: { type: boolean }
+        completedAt: { type: ["string", "null"] }
+        note: { type: ["string", "null"] }
+        afterFunderDeadline: { type: boolean }
+        createdAt: { type: string }
+
+    CheckpointCreateInput:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1 }
+        assigneeId: { type: ["integer", "null"] }
+        dueDate: { type: ["string", "null"] }
+        note: { type: ["string", "null"] }
+
+    CheckpointUpdateInput:
+      type: object
+      properties:
+        title: { type: string, minLength: 1 }
+        assigneeId: { type: ["integer", "null"] }
+        dueDate: { type: ["string", "null"] }
+        completed: { type: boolean }
+        note: { type: ["string", "null"] }
+
+    DocumentVersionRecord:
+      type: object
+      required: [id, versionNumber, fileName, uploadedByName, createdAt]
+      properties:
+        id: { type: integer }
+        versionNumber: { type: integer }
+        fileName: { type: string }
+        objectPath: { type: ["string", "null"] }
+        webUrl: { type: ["string", "null"] }
+        providerRevisionId: { type: ["string", "null"] }
+        uploadedByName: { type: string }
+        createdAt: { type: string }
+
+    ApplicationDocument:
+      type: object
+      required: [id, applicationId, title, sourceType, isWorkingDraft, isFinalVersion, isSubmittedCopy, updatedSinceReview, createdAt]
+      properties:
+        id: { type: integer }
+        applicationId: { type: integer }
+        title: { type: string }
+        sourceType:
+          type: string
+          enum: [uploaded, google_drive, microsoft_365, external_url]
+        fileName: { type: ["string", "null"] }
+        mimeType: { type: ["string", "null"] }
+        fileSize: { type: ["integer", "null"] }
+        objectPath: { type: ["string", "null"] }
+        webUrl: { type: ["string", "null"] }
+        providerFileId: { type: ["string", "null"] }
+        providerDriveId: { type: ["string", "null"] }
+        providerModifiedAt: { type: ["string", "null"] }
+        lastCheckedAt: { type: ["string", "null"] }
+        connectionStatus: { type: ["string", "null"] }
+        isWorkingDraft: { type: boolean }
+        isFinalVersion: { type: boolean }
+        isSubmittedCopy: { type: boolean }
+        finalDesignatedByName: { type: ["string", "null"] }
+        finalDesignatedAt: { type: ["string", "null"] }
+        updatedSinceReview: { type: boolean }
+        uploadedByName: { type: ["string", "null"] }
+        versions:
+          type: array
+          items: { $ref: "#/components/schemas/DocumentVersionRecord" }
+        createdAt: { type: string }
+
+    DocumentAttachInput:
+      type: object
+      required: [title, sourceType]
+      properties:
+        title: { type: string, minLength: 1 }
+        sourceType:
+          type: string
+          enum: [uploaded, google_drive, microsoft_365, external_url]
+        fileName: { type: ["string", "null"] }
+        mimeType: { type: ["string", "null"] }
+        fileSize: { type: ["integer", "null"] }
+        objectPath: { type: ["string", "null"] }
+        webUrl: { type: ["string", "null"] }
+        providerFileId: { type: ["string", "null"] }
+        providerDriveId: { type: ["string", "null"] }
+        isWorkingDraft: { type: boolean }
+        isFinalVersion: { type: boolean }
+        isSubmittedCopy: { type: boolean }
+        clientRequestId: { type: ["string", "null"] }
+
+    DocumentUpdateInput:
+      type: object
+      properties:
+        title: { type: string }
+        isWorkingDraft: { type: boolean }
+        isFinalVersion: { type: boolean }
+        reconfirmFinal: { type: boolean }
+        replacementObjectPath: { type: ["string", "null"] }
+        replacementFileName: { type: ["string", "null"] }
+        replacementMimeType: { type: ["string", "null"] }
+        replacementFileSize: { type: ["integer", "null"] }
+
+    DocumentLivePreview:
+      type: object
+      required: [documentId, sourceType, connectionStatus, lastCheckedAt, updatedSinceReview]
+      properties:
+        documentId: { type: integer }
+        sourceType: { type: string }
+        connectionStatus:
+          type: string
+          enum: [connected, uploaded_local, external_link, reconnect_required, access_denied, not_configured]
+        providerModifiedAt: { type: ["string", "null"] }
+        lastCheckedAt: { type: string }
+        editorName: { type: ["string", "null"] }
+        updatedSinceReview: { type: boolean }
+        hasNewChanges: { type: boolean }
+        previewText: { type: ["string", "null"] }
+        previewHtml: { type: ["string", "null"] }
+        embedUrl: { type: ["string", "null"] }
+        editUrl: { type: ["string", "null"] }
+        downloadUrl: { type: ["string", "null"] }
+        message: { type: ["string", "null"] }
+
+    CloudProviderState:
+      type: object
+      required: [provider, configured, connected]
+      properties:
+        provider:
+          type: string
+          enum: [google_drive, microsoft_365]
+        configured: { type: boolean }
+        connected: { type: boolean }
+        accountEmail: { type: ["string", "null"] }
+        authUrl: { type: ["string", "null"] }
+        lastSyncedAt: { type: ["string", "null"] }
+
+    CloudIntegrationStatus:
+      type: object
+      required: [googleDrive, microsoft365]
+      properties:
+        googleDrive: { $ref: "#/components/schemas/CloudProviderState" }
+        microsoft365: { $ref: "#/components/schemas/CloudProviderState" }
+
+    CloudFileItem:
+      type: object
+      required: [provider, providerFileId, name, webUrl]
+      properties:
+        provider:
+          type: string
+          enum: [google_drive, microsoft_365]
+        providerFileId: { type: string }
+        providerDriveId: { type: ["string", "null"] }
+        name: { type: string }
+        mimeType: { type: ["string", "null"] }
+        webUrl: { type: string }
+        modifiedAt: { type: ["string", "null"] }
+
+    ReviewRound:
+      type: object
+      required: [id, applicationId, roundNumber, status, requesterId, requesterName, reviewerId, reviewerName, requestNote, createdAt]
+      properties:
+        id: { type: integer }
+        applicationId: { type: integer }
+        applicationTitle: { type: ["string", "null"] }
+        funder: { type: ["string", "null"] }
+        roundNumber: { type: integer }
+        status:
+          type: string
+          enum: [requested, in_progress, changes_suggested, ready, resolved, cancelled]
+        requesterId: { type: integer }
+        requesterName: { type: string }
+        reviewerId: { type: integer }
+        reviewerName: { type: string }
+        documentId: { type: ["integer", "null"] }
+        documentTitle: { type: ["string", "null"] }
+        targetDocumentUrl: { type: ["string", "null"] }
+        targetDocumentChanged: { type: boolean }
+        requestNote: { type: string }
+        responseNote: { type: ["string", "null"] }
+        dueDate: { type: ["string", "null"] }
+        afterFunderDeadline: { type: boolean }
+        respondedAt: { type: ["string", "null"] }
+        resolvedAt: { type: ["string", "null"] }
+        createdAt: { type: string }
+
+    ReviewRequestInput:
+      type: object
+      required: [reviewerId, requestNote]
+      properties:
+        reviewerId: { type: integer }
+        documentId: { type: ["integer", "null"] }
+        requestNote: { type: string, minLength: 1 }
+        dueDate: { type: ["string", "null"] }
+        clientRequestId: { type: ["string", "null"] }
+
+    ReviewUpdateInput:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [in_progress, changes_suggested, ready, resolved, cancelled]
+        responseNote: { type: ["string", "null"] }
+        reviewerId: { type: integer }
+
+    CommentItem:
+      type: object
+      required: [id, applicationId, authorId, authorName, authorRole, body, isQuestion, resolved, createdAt]
+      properties:
+        id: { type: integer }
+        applicationId: { type: integer }
+        parentId: { type: ["integer", "null"] }
+        authorId: { type: integer }
+        authorName: { type: string }
+        authorRole: { type: string }
+        body: { type: string }
+        isQuestion: { type: boolean }
+        assignedToId: { type: ["integer", "null"] }
+        assignedToName: { type: ["string", "null"] }
+        resolved: { type: boolean }
+        resolvedAt: { type: ["string", "null"] }
+        createdAt: { type: string }
+
+    CommentCreateInput:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1 }
+        parentId: { type: ["integer", "null"] }
+        isQuestion: { type: boolean }
+        assignedToId: { type: ["integer", "null"] }
+        clientRequestId: { type: ["string", "null"] }
+
+    CommentUpdateInput:
+      type: object
+      properties:
+        body: { type: string }
+        resolved: { type: boolean }
+        assignedToId: { type: ["integer", "null"] }
+
+    ActivityEntry:
+      type: object
+      required: [id, applicationId, actorName, actionType, summary, createdAt]
+      properties:
+        id: { type: integer }
+        applicationId: { type: integer }
+        actorName: { type: string }
+        actionType: { type: string }
+        fieldName: { type: ["string", "null"] }
+        previousValue: { type: ["string", "null"] }
+        newValue: { type: ["string", "null"] }
+        reason: { type: ["string", "null"] }
+        summary: { type: string }
+        createdAt: { type: string }
+
+    NotificationItem:
+      type: object
+      required: [id, type, title, message, read, linkPath, createdAt]
+      properties:
+        id: { type: integer }
+        type: { type: string }
+        title: { type: string }
+        message: { type: string }
+        read: { type: boolean }
+        linkPath: { type: string }
+        createdAt: { type: string }
+
+    NotificationsResponse:
+      type: object
+      required: [unreadCount, items]
+      properties:
+        unreadCount: { type: integer }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/NotificationItem" }
+
+    LibraryItemUsage:
+      type: object
+      required: [applicationId, applicationTitle, isPinnedToSubmission]
+      properties:
+        applicationId: { type: integer }
+        applicationTitle: { type: string }
+        isPinnedToSubmission: { type: boolean }
+
+    LibraryVersionItem:
+      type: object
+      required: [id, versionNumber, fileName, uploadedByName, createdAt]
+      properties:
+        id: { type: integer }
+        versionNumber: { type: integer }
+        fileName: { type: string }
+        mimeType: { type: ["string", "null"] }
+        fileSize: { type: ["integer", "null"] }
+        objectPath: { type: ["string", "null"] }
+        webUrl: { type: ["string", "null"] }
+        uploadedByName: { type: string }
+        createdAt: { type: string }
+
+    LibraryItem:
+      type: object
+      required: [id, title, category, sourceType, visibility, isPinned, isArchived, currentVersionNumber, addedByName, updatedAt, usedBy, versions]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        category:
+          type: string
+          enum: [financial_model, budget, artist_bio, studio_photos, lease_estimate, legal, migration_reference, other]
+        sourceType:
+          type: string
+          enum: [uploaded, google_drive, microsoft_365, external_url]
+        visibility:
+          type: string
+          enum: [owner_only, workspace]
+        fileName: { type: ["string", "null"] }
+        mimeType: { type: ["string", "null"] }
+        fileSize: { type: ["integer", "null"] }
+        objectPath: { type: ["string", "null"] }
+        webUrl: { type: ["string", "null"] }
+        isPinned: { type: boolean }
+        isArchived: { type: boolean }
+        currentVersionNumber: { type: integer }
+        addedByName: { type: string }
+        updatedAt: { type: string }
+        usedBy:
+          type: array
+          items: { $ref: "#/components/schemas/LibraryItemUsage" }
+        versions:
+          type: array
+          items: { $ref: "#/components/schemas/LibraryVersionItem" }
+
+    LibraryItemCreateInput:
+      type: object
+      required: [title, category, sourceType]
+      properties:
+        title: { type: string, minLength: 1 }
+        category:
+          type: string
+          enum: [financial_model, budget, artist_bio, studio_photos, lease_estimate, legal, migration_reference, other]
+        sourceType:
+          type: string
+          enum: [uploaded, google_drive, microsoft_365, external_url]
+        visibility:
+          type: string
+          enum: [owner_only, workspace]
+        fileName: { type: ["string", "null"] }
+        mimeType: { type: ["string", "null"] }
+        fileSize: { type: ["integer", "null"] }
+        objectPath: { type: ["string", "null"] }
+        webUrl: { type: ["string", "null"] }
+        providerFileId: { type: ["string", "null"] }
+        providerDriveId: { type: ["string", "null"] }
+
+    LibraryItemUpdateInput:
+      type: object
+      properties:
+        title: { type: string, minLength: 1 }
+        category:
+          type: string
+          enum: [financial_model, budget, artist_bio, studio_photos, lease_estimate, legal, migration_reference, other]
+        visibility:
+          type: string
+          enum: [owner_only, workspace]
+        isPinned: { type: boolean }
+        isArchived: { type: boolean }
+
+    LibraryVersionCreateInput:
+      type: object
+      required: [fileName, objectPath]
+      properties:
+        fileName: { type: string, minLength: 1 }
+        mimeType: { type: ["string", "null"] }
+        fileSize: { type: ["integer", "null"] }
+        objectPath: { type: string, minLength: 1 }
+
+    LibraryAttachment:
+      type: object
+      required: [id, applicationId, libraryItemId, title, category, visibility, versionNumber, isPinnedToSubmission]
+      properties:
+        id: { type: integer }
+        applicationId: { type: integer }
+        libraryItemId: { type: integer }
+        title: { type: string }
+        category: { type: string }
+        visibility: { type: string }
+        fileName: { type: ["string", "null"] }
+        objectPath: { type: ["string", "null"] }
+        webUrl: { type: ["string", "null"] }
+        versionNumber: { type: integer }
+        isPinnedToSubmission: { type: boolean }
+        restricted: { type: boolean }
+
+    LibraryAttachmentInput:
+      type: object
+      required: [libraryItemId]
+      properties:
+        libraryItemId: { type: integer }
+        pinCurrentVersion: { type: boolean }
+
+    ImportPreviewInput:
+      type: object
+      required: [objectPath, fileName]
+      properties:
+        objectPath: { type: string }
+        fileName: { type: string }
+        sheetName: { type: ["string", "null"] }
+        headerRowIndex: { type: ["integer", "null"] }
+        columnMapping:
+          type: object
+          additionalProperties: { type: string }
+
+    ImportRowPreview:
+      type: object
+      required: [rowNumber, status, rawValues, parsed]
+      properties:
+        rowNumber: { type: integer }
+        status:
+          type: string
+          enum: [new, duplicate, warning, error]
+        rawValues:
+          type: object
+          additionalProperties: { type: string }
+        parsed:
+          type: object
+          additionalProperties: true
+        warnings:
+          type: array
+          items: { type: string }
+        duplicateOfId: { type: ["integer", "null"] }
+        duplicateOfTitle: { type: ["string", "null"] }
+        duplicateDiff:
+          type: array
+          items: { type: string }
+
+    ImportPreviewResult:
+      type: object
+      required: [fileName, objectPath, sheetNames, selectedSheet, headerRowIndex, headers, suggestedMapping, rows, counts]
+      properties:
+        fileName: { type: string }
+        objectPath: { type: string }
+        sheetNames:
+          type: array
+          items: { type: string }
+        selectedSheet: { type: string }
+        headerRowIndex: { type: integer }
+        headers:
+          type: array
+          items: { type: string }
+        suggestedMapping:
+          type: object
+          additionalProperties: { type: string }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/ImportRowPreview" }
+        counts:
+          type: object
+          required: [total, newCount, duplicateCount, warningCount, errorCount]
+          properties:
+            total: { type: integer }
+            newCount: { type: integer }
+            duplicateCount: { type: integer }
+            warningCount: { type: integer }
+            errorCount: { type: integer }
+
+    ImportRowDecision:
+      type: object
+      required: [rowNumber, action]
+      properties:
+        rowNumber: { type: integer }
+        action:
+          type: string
+          enum: [create, update, skip]
+        duplicateTargetId: { type: ["integer", "null"] }
+        overrideStage: { type: ["string", "null"] }
+        overrideDeadlineDate: { type: ["string", "null"] }
+        overrideLeadMemberId: { type: ["integer", "null"] }
+
+    ImportCommitInput:
+      type: object
+      required: [idempotencyKey, objectPath, fileName, selectedSheet, headerRowIndex, columnMapping, decisions]
+      properties:
+        idempotencyKey: { type: string, minLength: 1 }
+        objectPath: { type: string }
+        fileName: { type: string }
+        selectedSheet: { type: string }
+        headerRowIndex: { type: integer }
+        columnMapping:
+          type: object
+          additionalProperties: { type: string }
+        excludedExtraColumns:
+          type: array
+          items: { type: string }
+        decisions:
+          type: array
+          items: { $ref: "#/components/schemas/ImportRowDecision" }
+
+    ImportBatch:
+      type: object
+      required: [id, fileName, actorName, createdCount, updatedCount, skippedCount, createdAt]
+      properties:
+        id: { type: integer }
+        fileName: { type: string }
+        sheetName: { type: ["string", "null"] }
+        actorName: { type: string }
+        createdCount: { type: integer }
+        updatedCount: { type: integer }
+        skippedCount: { type: integer }
+        libraryItemId: { type: ["integer", "null"] }
+        affectedIds:
+          type: array
+          items: { type: integer }
+        createdAt: { type: string }
+
+    UploadUrlRequest:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name: { type: string, minLength: 1 }
+        size: { type: integer, minimum: 1 }
+        contentType: { type: string, minLength: 1 }
+
+    UploadUrlResponse:
+      type: object
+      required: [uploadURL, objectPath]
+      properties:
+        uploadURL: { type: string, format: uri }
+        objectPath: { type: string }
+        metadata:
+          $ref: "#/components/schemas/UploadUrlRequest"

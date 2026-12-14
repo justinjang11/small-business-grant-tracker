@@ -1,0 +1,58 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs & TypeScript caches
+dist/
+build/
+out/
+*.tsbuildinfo
+
+# Environment files & secrets
+.env
+.env.local
+.env.*.local
+.env.development
+.env.production
+.env.test
+*.pem
+*.key
+credentials.json
+
+# Local uploads, database dumps, & runtime data
+.local-uploads/
+uploads/
+*.sql
+*.dump
+*.bak
+*.sqlite
+*.sqlite3
+
+# Logs & temporary files
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+tmp/
+.tmp/
+.cache/
+
+# Test & coverage outputs
+coverage/
+test-results/
+playwright-report/
+
+# IDE & OS metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Platform-specific files
+.replit
+replit.nix
+.replit-artifact/
+generated-artifacts/
+attached_assets/
